@@ -1,0 +1,738 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>AI Vision Demos - TensorFlow.js Object Detection</title>
+    <meta name="description" content="Real-time AI-powered object, hand, and face detection demos using TensorFlow.js">
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;600;700&display=swap" rel="stylesheet">
+    
+    <!-- TensorFlow.js Libraries -->
+    <script src="https://cdn.jsdelivr.net/npm/@tensorflow/tfjs"></script>
+    <script src="https://cdn.jsdelivr.net/npm/@tensorflow/tfjs-data"></script>
+    <script src="https://cdn.jsdelivr.net/npm/@tensorflow/tfjs-core"></script>
+    <script src="https://cdn.jsdelivr.net/npm/@tensorflow/tfjs-converter"></script>
+    <script src="https://cdn.jsdelivr.net/npm/@tensorflow/tfjs-backend-wasm"></script>
+    <script src="https://cdn.jsdelivr.net/npm/@tensorflow/tfjs-backend-webgl"></script>
+    <script src="https://cdn.jsdelivr.net/npm/@tensorflow-models/coco-ssd"></script>
+    <script src="https://cdn.jsdelivr.net/npm/@tensorflow-models/handpose"></script>
+    <script src="https://cdn.jsdelivr.net/npm/@tensorflow-models/facemesh"></script>
+    
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Oxygen, Ubuntu, Cantarell, sans-serif;
+            line-height: 1.6;
+            color: #333;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            min-height: 100vh;
+        }
+
+        .container {
+            max-width: 1400px;
+            margin: 0 auto;
+            padding: 2rem;
+        }
+
+        header {
+            text-align: center;
+            padding: 3rem 0 2rem;
+            color: white;
+        }
+
+        h1 {
+            font-size: clamp(2rem, 5vw, 3.5rem);
+            font-weight: 700;
+            margin-bottom: 1rem;
+            text-shadow: 2px 2px 4px rgba(0, 0, 0, 0.2);
+            animation: fadeInDown 0.8s ease-out;
+        }
+
+        .subtitle {
+            font-size: clamp(1rem, 2.5vw, 1.3rem);
+            font-weight: 300;
+            opacity: 0.95;
+            animation: fadeInUp 0.8s ease-out 0.2s both;
+        }
+
+        .tabs {
+            display: flex;
+            justify-content: center;
+            gap: 1rem;
+            margin: 2rem 0;
+            flex-wrap: wrap;
+        }
+
+        .tab-button {
+            padding: 1rem 2.5rem;
+            background: rgba(255, 255, 255, 0.2);
+            border: 2px solid rgba(255, 255, 255, 0.3);
+            color: white;
+            font-size: 1.1rem;
+            font-weight: 600;
+            border-radius: 50px;
+            cursor: pointer;
+            transition: all 0.3s ease;
+            backdrop-filter: blur(10px);
+        }
+
+        .tab-button:hover {
+            background: rgba(255, 255, 255, 0.3);
+            transform: translateY(-2px);
+        }
+
+        .tab-button.active {
+            background: white;
+            color: #667eea;
+            box-shadow: 0 5px 20px rgba(0, 0, 0, 0.2);
+        }
+
+        .tab-content {
+            display: none;
+            animation: fadeIn 0.5s ease-out;
+        }
+
+        .tab-content.active {
+            display: block;
+        }
+
+        .demo-container {
+            background: white;
+            border-radius: 20px;
+            padding: 2.5rem;
+            box-shadow: 0 10px 40px rgba(0, 0, 0, 0.15);
+            margin-bottom: 2rem;
+        }
+
+        .demo-container h2 {
+            color: #667eea;
+            margin-bottom: 1.5rem;
+            font-size: 2rem;
+            display: flex;
+            align-items: center;
+            gap: 0.5rem;
+        }
+
+        .upload-section {
+            text-align: center;
+            padding: 2rem;
+            border: 3px dashed #667eea;
+            border-radius: 15px;
+            margin: 1.5rem 0;
+            background: linear-gradient(135deg, #f5f7fa 0%, #e8eef5 100%);
+        }
+
+        .upload-section label {
+            display: block;
+            margin-bottom: 1rem;
+            font-size: 1.1rem;
+            color: #555;
+            font-weight: 500;
+        }
+
+        input[type="file"] {
+            display: none;
+        }
+
+        .file-label {
+            display: inline-block;
+            padding: 0.9rem 2rem;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+            border-radius: 50px;
+            cursor: pointer;
+            font-weight: 600;
+            transition: all 0.3s ease;
+            box-shadow: 0 4px 15px rgba(102, 126, 234, 0.4);
+        }
+
+        .file-label:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 6px 20px rgba(102, 126, 234, 0.6);
+        }
+
+        .detect-button {
+            padding: 0.9rem 2rem;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+            border: none;
+            border-radius: 50px;
+            font-size: 1rem;
+            font-weight: 600;
+            cursor: pointer;
+            transition: all 0.3s ease;
+            box-shadow: 0 4px 15px rgba(102, 126, 234, 0.4);
+            margin-top: 1rem;
+        }
+
+        .detect-button:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 6px 20px rgba(102, 126, 234, 0.6);
+        }
+
+        .detect-button:disabled {
+            opacity: 0.5;
+            cursor: not-allowed;
+            transform: none;
+        }
+
+        .results-section {
+            margin-top: 2rem;
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 2rem;
+        }
+
+        .image-preview {
+            text-align: center;
+        }
+
+        .image-preview img, .image-preview canvas {
+            max-width: 100%;
+            border-radius: 15px;
+            box-shadow: 0 5px 20px rgba(0, 0, 0, 0.1);
+        }
+
+        .detection-info {
+            background: linear-gradient(135deg, #f5f7fa 0%, #e8eef5 100%);
+            padding: 1.5rem;
+            border-radius: 15px;
+            max-height: 500px;
+            overflow-y: auto;
+        }
+
+        .detection-info h3 {
+            color: #667eea;
+            margin-bottom: 1rem;
+        }
+
+        .detection-item {
+            background: white;
+            padding: 1rem;
+            margin-bottom: 0.5rem;
+            border-radius: 10px;
+            box-shadow: 0 2px 5px rgba(0, 0, 0, 0.05);
+        }
+
+        .detection-item strong {
+            color: #667eea;
+        }
+
+        .webcam-section {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 2rem;
+            margin-top: 1.5rem;
+        }
+
+        .video-container {
+            text-align: center;
+        }
+
+        #webcam {
+            display: none;
+        }
+
+        #canvas {
+            max-width: 100%;
+            border-radius: 15px;
+            box-shadow: 0 5px 20px rgba(0, 0, 0, 0.1);
+            background: #000;
+        }
+
+        .controls {
+            text-align: center;
+            margin: 1.5rem 0;
+        }
+
+        .loader {
+            display: inline-block;
+            width: 60px;
+            height: 60px;
+            border: 6px solid rgba(102, 126, 234, 0.2);
+            border-top-color: #667eea;
+            border-radius: 50%;
+            animation: spin 1s linear infinite;
+            margin: 2rem auto;
+        }
+
+        @keyframes spin {
+            to { transform: rotate(360deg); }
+        }
+
+        .status-message {
+            text-align: center;
+            padding: 1rem;
+            background: rgba(102, 126, 234, 0.1);
+            border-radius: 10px;
+            color: #667eea;
+            font-weight: 500;
+            margin: 1rem 0;
+        }
+
+        footer {
+            text-align: center;
+            padding: 3rem 0 2rem;
+            color: white;
+            margin-top: 4rem;
+        }
+
+        footer a {
+            color: white;
+            text-decoration: none;
+            font-weight: 600;
+            border-bottom: 2px solid rgba(255, 255, 255, 0.4);
+            transition: border-color 0.3s ease;
+        }
+
+        footer a:hover {
+            border-bottom-color: white;
+        }
+
+        @keyframes fadeInDown {
+            from {
+                opacity: 0;
+                transform: translateY(-30px);
+            }
+            to {
+                opacity: 1;
+                transform: translateY(0);
+            }
+        }
+
+        @keyframes fadeInUp {
+            from {
+                opacity: 0;
+                transform: translateY(30px);
+            }
+            to {
+                opacity: 1;
+                transform: translateY(0);
+            }
+        }
+
+        @keyframes fadeIn {
+            from { opacity: 0; }
+            to { opacity: 1; }
+        }
+
+        @media (max-width: 968px) {
+            .results-section, .webcam-section {
+                grid-template-columns: 1fr;
+            }
+
+            .container {
+                padding: 1rem;
+            }
+
+            .demo-container {
+                padding: 1.5rem;
+            }
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <header>
+            <h1>🤖 AI Vision Demos</h1>
+            <p class="subtitle">Real-time Object, Hand & Face Detection with TensorFlow.js</p>
+        </header>
+
+        <div class="tabs">
+            <button class="tab-button active" onclick="switchTab('image')">🖼️ Image Detector</button>
+            <button class="tab-button" onclick="switchTab('webcam')">📹 Live Webcam</button>
+        </div>
+
+        <!-- Image Detector Tab -->
+        <div id="image-tab" class="tab-content active">
+            <div class="demo-container">
+                <h2>🖼️ Image Detector</h2>
+                <p style="color: #666; margin-bottom: 1.5rem;">
+                    Upload an image and AI will detect objects, hands, and faces using TensorFlow.js models.
+                </p>
+
+                <div class="upload-section">
+                    <label for="file-input">Choose an image to analyze</label>
+                    <input type="file" id="file-input" accept="image/*" onchange="handleFileSelect()">
+                    <label for="file-input" class="file-label">📁 Select Image</label>
+                    <div id="file-name" style="margin-top: 1rem; color: #667eea; font-weight: 500;"></div>
+                </div>
+
+                <div class="controls">
+                    <button class="detect-button" onclick="detectImage()" id="detect-btn" disabled>
+                        🔍 Analyze Image
+                    </button>
+                </div>
+
+                <div id="image-loader" style="display: none; text-align: center;">
+                    <div class="loader"></div>
+                    <p style="color: #667eea; font-weight: 500;">Loading AI models and analyzing...</p>
+                </div>
+
+                <div id="image-results" class="results-section" style="display: none;">
+                    <div class="image-preview">
+                        <h3 style="color: #667eea; margin-bottom: 1rem;">Detected Objects</h3>
+                        <img id="result-image" alt="Detection result">
+                    </div>
+                    <div class="detection-info">
+                        <h3>Detection Results</h3>
+                        <div id="detections-list"></div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Webcam Tab -->
+        <div id="webcam-tab" class="tab-content">
+            <div class="demo-container">
+                <h2>📹 Live Webcam Detector</h2>
+                <p style="color: #666; margin-bottom: 1.5rem;">
+                    Real-time detection using your webcam. AI continuously analyzes the video feed.
+                </p>
+
+                <div class="controls">
+                    <button class="detect-button" onclick="startWebcam()" id="start-webcam-btn">
+                        🎥 Start Webcam
+                    </button>
+                    <button class="detect-button" onclick="stopWebcam()" id="stop-webcam-btn" style="display: none; background: #dc3545;">
+                        ⏹️ Stop Webcam
+                    </button>
+                </div>
+
+                <div id="webcam-loader" style="display: none; text-align: center;">
+                    <div class="loader"></div>
+                    <p style="color: #667eea; font-weight: 500;">Loading AI models and starting camera...</p>
+                </div>
+
+                <div id="webcam-content" style="display: none;">
+                    <div class="webcam-section">
+                        <div class="video-container">
+                            <h3 style="color: #667eea; margin-bottom: 1rem;">Live Feed</h3>
+                            <video id="webcam" autoplay playsinline muted width="640" height="480"></video>
+                            <canvas id="canvas" width="640" height="480"></canvas>
+                        </div>
+                        <div class="detection-info">
+                            <h3>Live Detections</h3>
+                            <div id="webcam-detections"></div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <footer>
+            <p>
+                Created with ❤️ by <a href="https://manalejandro.com" target="_blank" rel="noopener noreferrer">manalejandro.com</a>
+            </p>
+            <p style="margin-top: 1rem; font-size: 0.9rem; opacity: 0.8;">
+                © 2026 - All demos run entirely in your browser
+            </p>
+        </footer>
+    </div>
+
+    <script>
+        // Global variables
+        let imageModel, handModel, faceModel;
+        let webcamModel, webcamHandModel, webcamFaceModel;
+        let webcamStream, animationId;
+        const fingerLookupIndices = {
+            thumb: [0, 1, 2, 3, 4],
+            indexFinger: [0, 5, 6, 7, 8],
+            middleFinger: [0, 9, 10, 11, 12],
+            ringFinger: [0, 13, 14, 15, 16],
+            pinky: [0, 17, 18, 19, 20]
+        };
+
+        // Tab switching
+        function switchTab(tab) {
+            document.querySelectorAll('.tab-button').forEach(btn => btn.classList.remove('active'));
+            document.querySelectorAll('.tab-content').forEach(content => content.classList.remove('active'));
+            
+            event.target.classList.add('active');
+            document.getElementById(tab + '-tab').classList.add('active');
+
+            if (tab === 'image') {
+                stopWebcam();
+            }
+        }
+
+        // Image Detector Functions
+        function handleFileSelect() {
+            const input = document.getElementById('file-input');
+            const fileName = document.getElementById('file-name');
+            const detectBtn = document.getElementById('detect-btn');
+            
+            if (input.files && input.files[0]) {
+                fileName.textContent = '✓ ' + input.files[0].name;
+                detectBtn.disabled = false;
+            }
+        }
+
+        function drawPoint(ctx, y, x, r) {
+            ctx.beginPath();
+            ctx.arc(x, y, r, 0, 2 * Math.PI);
+            ctx.fill();
+        }
+
+        function drawKeypoints(ctx, keypoints) {
+            for (let i = 0; i < keypoints.length; i++) {
+                const [y, x] = keypoints[i];
+                drawPoint(ctx, x - 2, y - 2, 3);
+            }
+
+            const fingers = Object.keys(fingerLookupIndices);
+            for (let i = 0; i < fingers.length; i++) {
+                const finger = fingers[i];
+                const points = fingerLookupIndices[finger].map(idx => keypoints[idx]);
+                drawPath(ctx, points, false);
+            }
+        }
+
+        function drawPath(ctx, points, closePath) {
+            const region = new Path2D();
+            region.moveTo(points[0][0], points[0][1]);
+            for (let i = 1; i < points.length; i++) {
+                region.lineTo(points[i][0], points[i][1]);
+            }
+            if (closePath) {
+                region.closePath();
+            }
+            ctx.stroke(region);
+        }
+
+        async function detectImage() {
+            const input = document.getElementById('file-input');
+            const loader = document.getElementById('image-loader');
+            const results = document.getElementById('image-results');
+            
+            if (!input.files || !input.files[0]) return;
+
+            loader.style.display = 'block';
+            results.style.display = 'none';
+
+            const file = input.files[0];
+            const reader = new FileReader();
+
+            reader.onload = async function(e) {
+                const img = new Image();
+                img.onload = async function() {
+                    try {
+                        // Load models if not loaded
+                        if (!imageModel) {
+                            imageModel = await cocoSsd.load();
+                            handModel = await handpose.load();
+                            faceModel = await facemesh.load();
+                        }
+
+                        // Run detection
+                        const predictions = await imageModel.detect(img);
+                        const hands = await handModel.estimateHands(img);
+                        const faces = await faceModel.estimateFaces(img);
+
+                        // Draw results on canvas
+                        const canvas = document.createElement('canvas');
+                        const ctx = canvas.getContext('2d');
+                        canvas.width = img.width;
+                        canvas.height = img.height;
+                        ctx.drawImage(img, 0, 0);
+
+                        let detectionsHtml = '';
+
+                        // Draw objects
+                        ctx.strokeStyle = 'white';
+                        ctx.lineWidth = 3;
+                        ctx.fillStyle = 'white';
+                        ctx.font = '24px Inter, sans-serif';
+
+                        for (const p of predictions) {
+                            ctx.strokeRect(p.bbox[0], p.bbox[1], p.bbox[2], p.bbox[3]);
+                            ctx.fillText(p.class, p.bbox[0] + 5, p.bbox[1] + 23);
+                            
+                            detectionsHtml += `
+                                <div class="detection-item">
+                                    <strong>${p.class}</strong><br>
+                                    Position: x: ${Math.round(p.bbox[0])}px, y: ${Math.round(p.bbox[1])}px<br>
+                                    Size: ${Math.round(p.bbox[2])}px × ${Math.round(p.bbox[3])}px<br>
+                                    Confidence: ${Math.round(p.score * 100)}%
+                                </div>
+                            `;
+                        }
+
+                        // Draw hands
+                        for (const hand of hands) {
+                            drawKeypoints(ctx, hand.landmarks);
+                            detectionsHtml += '<div class="detection-item"><strong>✋ Hand detected</strong></div>';
+                        }
+
+                        // Draw faces
+                        ctx.fillStyle = 'cyan';
+                        for (const face of faces) {
+                            for (const [x, y] of face.scaledMesh) {
+                                ctx.beginPath();
+                                ctx.arc(x, y, 1, 0, 2 * Math.PI);
+                                ctx.fill();
+                            }
+                            detectionsHtml += '<div class="detection-item"><strong>😊 Face detected</strong></div>';
+                        }
+
+                        if (!detectionsHtml) {
+                            detectionsHtml = '<div class="detection-item">No objects, hands, or faces detected</div>';
+                        }
+
+                        document.getElementById('result-image').src = canvas.toDataURL();
+                        document.getElementById('detections-list').innerHTML = detectionsHtml;
+                        
+                        loader.style.display = 'none';
+                        results.style.display = 'grid';
+
+                    } catch (error) {
+                        console.error('Detection error:', error);
+                        loader.style.display = 'none';
+                        alert('Error during detection. Please try again.');
+                    }
+                };
+                img.src = e.target.result;
+            };
+
+            reader.readAsDataURL(file);
+        }
+
+        // Webcam Functions
+        async function startWebcam() {
+            const loader = document.getElementById('webcam-loader');
+            const content = document.getElementById('webcam-content');
+            const startBtn = document.getElementById('start-webcam-btn');
+            const stopBtn = document.getElementById('stop-webcam-btn');
+
+            loader.style.display = 'block';
+            startBtn.style.display = 'none';
+
+            try {
+                // Load models
+                if (!webcamModel) {
+                    webcamModel = await cocoSsd.load();
+                    webcamHandModel = await handpose.load();
+                    webcamFaceModel = await facemesh.load();
+                }
+
+                // Start webcam
+                const video = document.getElementById('webcam');
+                webcamStream = await tf.data.webcam(video);
+
+                video.addEventListener('loadedmetadata', () => {
+                    video.play();
+                });
+
+                video.addEventListener('loadeddata', async () => {
+                    loader.style.display = 'none';
+                    content.style.display = 'block';
+                    stopBtn.style.display = 'inline-block';
+                    detectWebcam();
+                });
+
+            } catch (error) {
+                console.error('Webcam error:', error);
+                loader.style.display = 'none';
+                startBtn.style.display = 'inline-block';
+                alert('Error starting webcam. Please ensure you have granted camera permissions.');
+            }
+        }
+
+        async function detectWebcam() {
+            const video = document.getElementById('webcam');
+            const canvas = document.getElementById('canvas');
+            const ctx = canvas.getContext('2d');
+            const detectionsDiv = document.getElementById('webcam-detections');
+
+            try {
+                const screenShot = await webcamStream.capture();
+                const predictions = await webcamModel.detect(screenShot);
+                const faces = await webcamFaceModel.estimateFaces(video);
+                const hands = await webcamHandModel.estimateHands(screenShot);
+
+                // Clear canvas and draw video frame
+                ctx.drawImage(video, 0, 0, 640, 480);
+
+                let detectionsHtml = '';
+
+                // Draw objects
+                ctx.strokeStyle = 'white';
+                ctx.lineWidth = 3;
+                ctx.fillStyle = 'white';
+                ctx.font = '24px Inter, sans-serif';
+
+                for (const p of predictions) {
+                    ctx.strokeRect(p.bbox[0], p.bbox[1], p.bbox[2], p.bbox[3]);
+                    ctx.fillText(p.class, p.bbox[0] + 5, p.bbox[1] + 23);
+                    
+                    detectionsHtml += `
+                        <div class="detection-item">
+                            <strong>${p.class}</strong><br>
+                            Position: ${Math.round(p.bbox[0])}, ${Math.round(p.bbox[1])}
+                        </div>
+                    `;
+                }
+
+                // Draw hands
+                for (const hand of hands) {
+                    drawKeypoints(ctx, hand.landmarks);
+                    detectionsHtml += '<div class="detection-item"><strong>✋ Hand</strong></div>';
+                }
+
+                // Draw faces
+                ctx.fillStyle = 'cyan';
+                for (const face of faces) {
+                    for (const [x, y] of face.scaledMesh) {
+                        ctx.beginPath();
+                        ctx.arc(x, y, 1, 0, 2 * Math.PI);
+                        ctx.fill();
+                    }
+                    detectionsHtml += '<div class="detection-item"><strong>😊 Face</strong></div>';
+                }
+
+                if (!detectionsHtml) {
+                    detectionsHtml = '<div class="detection-item">No detections</div>';
+                }
+
+                detectionsDiv.innerHTML = detectionsHtml;
+
+                await screenShot.dispose();
+                await tf.nextFrame();
+
+                animationId = requestAnimationFrame(detectWebcam);
+
+            } catch (error) {
+                console.error('Detection error:', error);
+            }
+        }
+
+        function stopWebcam() {
+            if (animationId) {
+                cancelAnimationFrame(animationId);
+                animationId = null;
+            }
+
+            const video = document.getElementById('webcam');
+            if (video.srcObject) {
+                video.srcObject.getTracks().forEach(track => track.stop());
+                video.srcObject = null;
+            }
+
+            if (webcamStream) {
+                webcamStream = null;
+            }
+
+            document.getElementById('webcam-content').style.display = 'none';
+            document.getElementById('start-webcam-btn').style.display = 'inline-block';
+            document.getElementById('stop-webcam-btn').style.display = 'none';
+        }
+    </script>
+</body>
+</html>
